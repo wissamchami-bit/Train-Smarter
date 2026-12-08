@@ -1,0 +1,434 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Train Smarter Coach</title>
+<meta name="claude:search" content="A dark smartwatch-style coaching dashboard for a calculus class project on heart-rate recovery. Switch between athletes, see exponential recovery and derivative curves, a recovery score ring, a training-index graph with a fatigue-weight slider, printable training cards and step-by-step calculus derivations. Also known as a sports-science recovery calculator or calculus modelling project.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@500;700&family=Barlow:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.css">
+<style>
+/* VOICE work tool for a class: clinical, precise, a watch face on the wrist
+   IDEA a sports smartwatch companion app: black glass, ring gauge, glowing traces
+   PICTURE the recovery ring + HR(t) trace, live for the chosen athlete
+   COLOUR near-black ground, heart red for HR, cyan for HR', lime for G and "recovered", orange for "needs rest"
+   TYPE Barlow Semi Condensed numerals + Barlow text
+   LAYOUT laptop: watch column left, big HR chart right, then two charts; phone: stacked, watch first */
+:root{color-scheme:dark;--bg:#050608;--panel:#0d1117;--line:#222a35;--ink:#f3f6f9;--dim:#9eabb8;--red:#ff375f;--cyan:#2ee6ff;--lime:#b8ff3c;--orange:#ff9f0a}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;background:var(--bg);color:var(--ink)}
+body{font:16px/1.55 Barlow,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3,.num{font-family:"Barlow Semi Condensed",Barlow,sans-serif;letter-spacing:-.01em}
+.band{padding:clamp(20px,3vw,40px) max(4vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:18px}
+.fig{position:relative;min-height:300px}.fig>svg{position:absolute;inset:0;width:100%;height:100%}
+svg text{font:13px Barlow,sans-serif;fill:var(--dim);paint-order:stroke;stroke:var(--panel);stroke-width:4px}
+button,input{font:inherit}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+header.band{padding-bottom:8px}
+.top{display:flex;flex-wrap:wrap;gap:16px 24px;align-items:end;justify-content:space-between}
+h1{font-size:clamp(32px,4.4vw,48px);line-height:1.05;margin:0;font-weight:700;text-wrap:balance}
+.sub{color:var(--dim);margin:6px 0 0}
+.tabs{display:flex;gap:6px;background:var(--panel);border:1px solid var(--line);border-radius:999px;padding:5px}
+.tabs button{min-height:44px;padding:0 20px;border-radius:999px;border:0;background:transparent;color:var(--dim);font-weight:600;cursor:pointer}
+.tabs button[aria-selected=true]{background:var(--ink);color:#000}
+.tabs button:focus-visible,.drw button:focus-visible{outline:2px solid var(--cyan);outline-offset:2px}
+</style>
+<header class="band"><div class="wrap top">
+  <div>
+    <h1>Train Smarter: smartwatch recovery coach</h1>
+    <p class="sub">Calculus in Medicine, Theme 02 · Project by Wissam El Chami, Adam Shabab and Majed Mahameed</p>
+  </div>
+  <div class="tabs" role="tablist" id="tabs">
+    <button role="tab" data-a="maya" aria-selected="true">Adam</button>
+    <button role="tab" data-a="omar" aria-selected="false">Majed</button>
+    <button role="tab" data-a="leo" aria-selected="false">Wissam</button>
+  </div>
+</div></header>
+
+<style>
+.dash{display:grid;grid-template-columns:minmax(0,340px) minmax(0,1fr);gap:16px}
+.watch{display:flex;flex-direction:column;gap:14px}
+.face{background:#000;border:1px solid var(--line);border-radius:44px;padding:22px 20px 20px;box-shadow:inset 0 0 0 6px #11161d}
+.ring{position:relative;width:200px;height:200px;margin:0 auto}
+.ring svg{width:100%;height:100%;transform:rotate(-90deg)}
+.ring .arc{transition:stroke-dashoffset .8s ease}
+.ring .mid{position:absolute;inset:0;display:grid;place-content:center;text-align:center}
+.ring .big{font-size:64px;line-height:1;font-weight:700}
+.ring small{color:var(--dim);font-size:13px}
+.badge{display:block;width:max-content;margin:12px auto 0;padding:6px 16px;border-radius:999px;font-weight:700;color:#000}
+.stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:16px}
+.stat{background:var(--panel);border-radius:14px;padding:10px 12px}
+.stat b{display:block;font:700 26px/1.1 "Barlow Semi Condensed",sans-serif;white-space:nowrap}
+.stat span{color:var(--dim);font-size:13px}
+.why{font-size:14px;color:var(--dim);margin:0}
+.why strong{color:var(--ink)}
+.leo{display:none}.leo.on{display:block}
+.leo h3{margin:0 0 8px;font-size:20px}
+.grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.leo label{display:flex;flex-direction:column;font-size:13px;color:var(--dim)}
+.leo input{min-height:44px;font-size:16px;background:#000;color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:0 10px;margin-top:3px}
+.leo input:focus{outline:2px solid var(--cyan)}
+.kout{margin-top:10px;font-size:14px;color:var(--dim)}
+.kout b{color:var(--lime)}.err{color:var(--orange)!important}
+.ch h2{margin:0;font-size:22px;font-weight:700}
+.ch p{margin:2px 0 8px;color:var(--dim);font-size:14px}
+.key{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:13px;color:var(--dim);margin-top:6px}
+.key i{display:inline-block;width:18px;height:3px;vertical-align:middle;margin-right:6px;border-radius:2px}
+#f1{min-height:380px}
+.row2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin-top:16px}
+.slider{display:flex;align-items:center;gap:12px;margin-top:4px}
+.slider label{font-weight:600;white-space:nowrap}
+input[type=range]{flex:1;accent-color:var(--lime);height:44px}
+.slider output{font:700 22px "Barlow Semi Condensed",sans-serif;color:var(--lime);min-width:3.2em;text-align:right}
+.presets{display:flex;flex-wrap:wrap;gap:6px;margin-top:4px}
+.presets button{min-height:36px;padding:0 12px;border-radius:999px;border:1px solid var(--line);background:#000;color:var(--dim);cursor:pointer;font-size:14px}
+.presets button:hover{color:var(--ink);border-color:var(--dim)}
+@media(max-width:860px){.dash,.row2{grid-template-columns:minmax(0,1fr)}.watch{max-width:440px;width:100%;margin:0 auto}}
+</style>
+<main class="band" style="padding-top:12px"><div class="wrap">
+<section class="dash">
+  <div class="watch">
+    <div class="face">
+      <div class="ring">
+        <svg viewBox="0 0 200 200" aria-hidden="true">
+          <circle cx="100" cy="100" r="86" fill="none" stroke="#1a2029" stroke-width="16"/>
+          <circle class="arc" id="arc" cx="100" cy="100" r="86" fill="none" stroke-width="16" stroke-linecap="round" stroke-dasharray="540.35" stroke-dashoffset="540.35"/>
+        </svg>
+        <div class="mid"><small id="aname">Adam</small><span class="big num" id="score">0</span><small>Recovery score / 100</small></div>
+      </div>
+      <span class="badge" id="badge">Recovered Well</span>
+      <div class="stats">
+        <div class="stat"><b class="num" id="sk">0.30</b><span>k per minute</span></div>
+        <div class="stat"><b class="num" id="srec">7.0 min</b><span>to within 15 bpm</span></div>
+        <div class="stat"><b class="num" id="sd">65 min</b><span>best session d*</span></div>
+        <div class="stat"><b class="num" id="sd0">−36.6</b><span>HR′(0), bpm/min</span></div>
+      </div>
+    </div>
+    <p class="why" id="why"></p>
+    <div class="panel leo" id="leo">
+      <h3>Wissam, custom athlete</h3>
+      <div class="grid2">
+        <label>Resting HR (bpm)<input id="lr" type="number" inputmode="decimal" value="58"></label>
+        <label>Fatigue weight w<input id="lw" type="number" inputmode="decimal" step="0.05" value="1.0"></label>
+        <label>Reading 1: t₁ (min)<input id="lt1" type="number" inputmode="decimal" value="1"></label>
+        <label>HR₁ (bpm)<input id="lh1" type="number" inputmode="decimal" value="150"></label>
+        <label>Reading 2: t₂ (min)<input id="lt2" type="number" inputmode="decimal" value="4"></label>
+        <label>HR₂ (bpm)<input id="lh2" type="number" inputmode="decimal" value="96"></label>
+      </div>
+      <div class="kout" id="kout"></div>
+    </div>
+  </div>
+
+  <div class="panel ch">
+    <h2 id="t1">Heart rate falls back toward rest</h2>
+    <p>HR(t) = HR<sub>rest</sub> + (HR₀ − HR<sub>rest</sub>)e<sup>−kt</sup>, with the “recovered” line at HR<sub>rest</sub> + 15 bpm</p>
+    <div class="fig" id="f1"><svg id="s1"></svg></div>
+    <div class="key"><span><i style="background:var(--red)"></i>Model HR(t)</span><span><i style="background:var(--dim)"></i>Watch readings</span><span><i style="background:var(--lime)"></i>Recovered threshold</span></div>
+  </div>
+</section>
+
+<section class="row2">
+  <div class="panel ch">
+    <h2 id="t2">Recovery is fastest right after the run</h2>
+    <p>HR′(t) = −k(HR₀ − HR<sub>rest</sub>)e<sup>−kt</sup> = −k(HR − HR<sub>rest</sub>)</p>
+    <div class="fig" id="f2"><svg id="s2"></svg></div>
+  </div>
+  <div class="panel ch">
+    <h2 id="t3">Best session length</h2>
+    <p>G(d) = 60 ln(1 + d/10) − wd on 0 ≤ d ≤ 90, peak at d* = 60/w − 10</p>
+    <div class="slider"><label for="w">Fatigue weight w</label><input type="range" id="w" min="0.5" max="1.5" step="0.05" value="0.8"><output id="wo">0.80</output></div>
+    <div class="presets"><button data-w="0.8">Adam 0.8</button><button data-w="1.2">Majed 1.2</button><button data-w="1.0">Test w 1.0</button><button data-w="0.5">w 0.5</button></div>
+    <div class="fig" id="f3"><svg id="s3"></svg></div>
+  </div>
+</section>
+</div></main>
+
+<style>
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:16px}
+.card{background:#000;border:1px solid var(--line);border-radius:28px;padding:22px;display:flex;flex-direction:column;gap:12px}
+.card h3{margin:0;font-size:28px}
+.card .tag{font-size:13px;font-weight:700;padding:3px 10px;border-radius:999px;color:#000;margin-left:8px;vertical-align:middle}
+.card dl{display:grid;grid-template-columns:auto 1fr;gap:6px 14px;margin:0}
+.card dt{color:var(--dim);font-size:14px}
+.card dd{margin:0;font:700 20px "Barlow Semi Condensed",sans-serif;text-align:right;white-space:nowrap}
+.card .calc{font-size:14px;color:var(--dim);border-top:1px solid var(--line);padding-top:10px;margin:0}
+.card .tip{margin:0;border-left:3px solid var(--lime);padding-left:12px}
+.card button{align-self:flex-start;min-height:40px;padding:0 14px;border-radius:999px;border:1px solid var(--line);background:var(--panel);color:var(--ink);cursor:pointer}
+h2.sec{font-size:clamp(26px,3vw,34px);margin:0 0 4px}
+.lead{color:var(--dim);margin:0 0 16px}
+</style>
+<section class="band" id="cards-sec"><div class="wrap">
+  <h2 class="sec">Athlete training cards</h2>
+  <p class="lead">One card per athlete. Printing this page prints only the cards, one per sheet; Copy puts the card text on your clipboard.</p>
+  <div class="cards" id="cards"></div>
+</div></section>
+
+<style>
+.drw{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:14px}
+.drw button{min-height:44px;padding:0 16px;border-radius:12px;border:1px solid var(--line);background:var(--panel);color:var(--dim);cursor:pointer;font-weight:600}
+.drw button[aria-selected=true]{background:var(--cyan);border-color:var(--cyan);color:#000}
+.pane{display:none}.pane.on{display:block}
+.proof{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:16px}
+.proof .panel h3{margin:0 0 6px;font-size:20px}
+.proof .panel p{margin:8px 0;color:var(--dim)}
+.proof .panel p strong{color:var(--ink)}
+.m{overflow-x:auto;padding:4px 0}
+.ans{color:var(--lime);font-weight:600}
+.co{display:grid;gap:8px;margin-top:10px}
+.co .r{display:grid;grid-template-columns:8.5em minmax(0,1fr) 5em;gap:10px;align-items:center;font-size:14px}
+.co .bar{height:14px;border-radius:7px}
+.co .v{text-align:right;white-space:nowrap;font-weight:600}
+</style>
+<section class="band" style="padding-top:0"><div class="wrap">
+  <h2 class="sec">Calculus checkpoints</h2>
+  <p class="lead">Every number on the dashboard, derived step by step.</p>
+  <div class="drw" role="tablist" id="drw">
+    <button data-p="pk" aria-selected="true">Estimating k</button>
+    <button data-p="pl" aria-selected="false">Limits</button>
+    <button data-p="pd" aria-selected="false">Differentiation</button>
+    <button data-p="po" aria-selected="false">Optimization</button>
+    <button data-p="pr" aria-selected="false">Recovery time</button>
+    <button data-p="pc" aria-selected="false">Related rates</button>
+  </div>
+
+  <div class="pane on" id="pk"><div class="proof">
+    <div class="panel"><h3>Linearize the model</h3>
+      <div class="m">$$HR-HR_{rest}=(HR_0-HR_{rest})e^{-kt}$$</div>
+      <p>Take ln of both sides:</p>
+      <div class="m">$$\ln(HR-HR_{rest})=\ln(HR_0-HR_{rest})-kt$$</div>
+      <p>So a plot of \(\ln(HR-HR_{rest})\) against \(t\) is a straight line with <strong>slope \(-k\)</strong>.</p>
+      <p>With two readings \((t_1,HR_1)\), \((t_2,HR_2)\), subtracting the two equations gives Wissam’s formula:</p>
+      <div class="m">$$k=\frac{\ln(HR_1-HR_{rest})-\ln(HR_2-HR_{rest})}{t_2-t_1}$$</div>
+    </div>
+    <div class="panel"><h3>From the data table</h3>
+      <p><strong>Adam</strong> (\(HR_{rest}=62\)): \(\ln(HR-62)\) at \(t=0,1,2,3,5\) is 4.804, 4.500, 4.205, 3.912, 3.296.</p>
+      <div class="m">$$k\approx\frac{4.804-3.296}{5-0}=0.302\;\Rightarrow\;k=0.30$$</div>
+      <p><strong>Majed</strong> (\(HR_{rest}=72\)): 4.663, 4.500, 4.344, 4.190, 3.871.</p>
+      <div class="m">$$k\approx\frac{4.663-3.871}{5-0}=0.158\;\Rightarrow\;k=0.16$$</div>
+      <p>A least-squares line through all five points gives 0.301 and 0.158, so the rounded values hold.</p>
+    </div>
+  </div></div>
+
+  <div class="pane" id="pl"><div class="proof">
+    <div class="panel"><h3>Heart rate as \(t\to\infty\)</h3>
+      <div class="m">$$\lim_{t\to\infty}\big[HR_{rest}+(HR_0-HR_{rest})e^{-kt}\big]=HR_{rest}+(HR_0-HR_{rest})\cdot 0=HR_{rest}$$</div>
+      <p>Adam → 62 bpm, Majed → 72 bpm. Since \(e^{-kt}>0\) for every finite \(t\), HR stays above resting: <strong>it never exactly reaches it</strong>. That is why the watch uses a “within 15 bpm” threshold instead.</p>
+    </div>
+    <div class="panel"><h3>Training index as \(d\to\infty\)</h3>
+      <div class="m">$$G(d)=d\left[\frac{60\ln(1+d/10)}{d}-w\right]$$</div>
+      <p>By L’Hôpital, \(\dfrac{\ln(1+d/10)}{d}\to\lim\dfrac{1/(10+d)}{1}=0\), so the bracket → \(-w<0\) while \(d\to\infty\):</p>
+      <div class="m">$$\lim_{d\to\infty}G(d)=-\infty$$</div>
+      <p>Benefit grows only logarithmically while fatigue grows linearly: <strong>very long sessions eventually do more harm than good</strong>.</p>
+    </div>
+  </div></div>
+
+  <div class="pane" id="pd"><div class="proof">
+    <div class="panel"><h3>Derivative of HR</h3>
+      <div class="m">$$HR'(t)=(HR_0-HR_{rest})\cdot\frac{d}{dt}e^{-kt}=-k(HR_0-HR_{rest})e^{-kt}$$</div>
+      <p>Since \((HR_0-HR_{rest})e^{-kt}=HR(t)-HR_{rest}\):</p>
+      <div class="m">$$HR'(t)=-k\,\big(HR(t)-HR_{rest}\big)$$</div>
+      <p>The rate of fall is <strong>proportional to the gap above resting</strong>: big gap, fast drop; as the gap shrinks, recovery slows. That is why the curve flattens.</p>
+    </div>
+    <div class="panel"><h3>Comparing \(t=0\) and \(t=3\)</h3>
+      <p><strong>Adam</strong>: \(HR'(t)=-0.30(122)e^{-0.30t}=-36.6e^{-0.30t}\)</p>
+      <div class="m">$$HR'(0)=-36.6,\quad HR'(3)=-36.6e^{-0.9}\approx-14.9\text{ bpm/min}$$</div>
+      <p><strong>Majed</strong>: \(HR'(t)=-0.16(106)e^{-0.16t}=-16.96e^{-0.16t}\)</p>
+      <div class="m">$$HR'(0)=-17.0,\quad HR'(3)=-16.96e^{-0.48}\approx-10.5\text{ bpm/min}$$</div>
+      <p>Adam starts more than twice as fast. By minute 3 her rate has dropped to 41% of its start; Majed’s only to 62%, because he still has a larger gap left to close.</p>
+    </div>
+  </div></div>
+
+  <div class="pane" id="po"><div class="proof">
+    <div class="panel"><h3>Critical point</h3>
+      <div class="m">$$G'(d)=60\cdot\frac{1/10}{1+d/10}-w=\frac{60}{10+d}-w$$</div>
+      <div class="m">$$G'(d)=0\iff 10+d=\frac{60}{w}\iff d^*=\frac{60}{w}-10$$</div>
+      <div class="m">$$G''(d)=-\frac{60}{(10+d)^2}<0\ \text{for all } d\ge0$$</div>
+      <p>\(G\) is concave down everywhere, so \(d^*\) is a maximum (when it lies in \([0,90]\); if \(w<0.6\) then \(d^*>90\) and the endpoint \(d=90\) wins).</p>
+    </div>
+    <div class="panel"><h3>Each athlete, with endpoints</h3>
+      <p><strong>Adam, \(w=0.8\)</strong>: \(d^*=75-10=65\) min</p>
+      <div class="m">$$G(0)=0,\ G(65)=60\ln 7.5-52\approx\mathbf{68.9},\ G(90)=60\ln10-72\approx66.2$$</div>
+      <p><strong>Majed, \(w=1.2\)</strong>: \(d^*=50-10=40\) min</p>
+      <div class="m">$$G(0)=0,\ G(40)=60\ln5-48\approx\mathbf{48.6},\ G(90)=60\ln10-108\approx30.2$$</div>
+      <p><strong>Test, \(w=1.0\)</strong>: \(d^*=50\) min, \(G(50)=60\ln6-50\approx57.5\). Higher fatigue weight, shorter best session.</p>
+      <p class="ans">Best sessions: Adam 65 min, Majed 40 min.</p>
+    </div>
+  </div></div>
+
+  <div class="pane" id="pr"><div class="proof">
+    <div class="panel"><h3>Solve \(HR(t)=HR_{rest}+15\)</h3>
+      <div class="m">$$(HR_0-HR_{rest})e^{-kt}=15$$</div>
+      <div class="m">$$e^{-kt}=\frac{15}{HR_0-HR_{rest}}\ \Rightarrow\ -kt=\ln\frac{15}{HR_0-HR_{rest}}$$</div>
+      <div class="m">$$t_{rec}=\frac{1}{k}\ln\frac{HR_0-HR_{rest}}{15}$$</div>
+    </div>
+    <div class="panel"><h3>Each athlete</h3>
+      <div class="m">$$\text{Adam: } t=\frac{\ln(122/15)}{0.30}=\frac{2.096}{0.30}\approx\mathbf{7.0}\text{ min}\ (HR=77)$$</div>
+      <div class="m">$$\text{Majed: } t=\frac{\ln(106/15)}{0.16}=\frac{1.955}{0.16}\approx\mathbf{12.2}\text{ min}\ (HR=87)$$</div>
+      <p><strong>Recovery score</strong> = \(\min(100,\ k/0.35\times100)\). It scales with \(k\) because \(k\) alone sets how quickly the gap shrinks (the gap halves every \(\ln2/k\) min: 2.3 min for Adam, 4.3 for Majed). 0.35 /min is our invented “excellent” reference. Score ≥ 60 shows <em>Recovered Well</em>; below shows <em>Needs Rest</em>.</p>
+      <p class="ans">Adam 86 → Recovered Well. Majed 46 → Needs Rest.</p>
+    </div>
+  </div></div>
+
+  <div class="pane" id="pc"><div class="proof">
+    <div class="panel"><h3>Product rule on CO = HR × SV</h3>
+      <div class="m">$$\frac{d(CO)}{dt}=SV\frac{d(HR)}{dt}+HR\frac{d(SV)}{dt}$$</div>
+      <p>Given \(HR=120\) bpm, \(SV=80\) mL, \(\frac{dHR}{dt}=6\) bpm/min, \(\frac{dSV}{dt}=0.5\) mL/min:</p>
+      <div class="m">$$\frac{d(CO)}{dt}=80(6)+120(0.5)=480+60=540\ \text{mL/min}^2$$</div>
+      <p class="ans">Cardiac output rises at 540 mL/min per minute. The heart-rate term contributes 480 (89%), eight times the stroke-volume term.</p>
+    </div>
+    <div class="panel"><h3>Contribution of each factor</h3>
+      <div class="co">
+        <div class="r"><span>SV · dHR/dt</span><div class="bar" style="width:88.9%;background:var(--red)"></div><span class="v">480</span></div>
+        <div class="r"><span>HR · dSV/dt</span><div class="bar" style="width:11.1%;background:var(--cyan)"></div><span class="v">60</span></div>
+        <div class="r"><span><strong>Total</strong></span><div class="bar" style="width:100%;background:var(--lime)"></div><span class="v">540</span></div>
+      </div>
+      <p>Units: mL/min². At CO = 120 × 80 = 9600 mL/min, the heart is pumping 9.6 L each minute and that rate is climbing.</p>
+    </div>
+  </div></div>
+</div></section>
+
+<style>
+footer{border-top:1px solid var(--line);color:var(--dim);font-size:14px}
+footer p{margin:4px 0}
+footer strong{color:var(--ink)}
+@media print{
+  body{background:#fff;color:#000}
+  header,main,footer,section:not(#cards-sec),.card button,#cards-sec .lead{display:none!important}
+  #cards-sec{padding:0}
+  .card{break-after:page;background:#fff;color:#000;border:2px solid #000;max-width:520px;margin:0 auto}
+  .card dt,.card .calc{color:#333}
+  .card .tag{border:1px solid #000}
+}
+</style>
+<footer class="band"><div class="wrap">
+  <p><strong>This is a classroom simulation, not a training prescription.</strong> Heart-rate data and the training index are invented for the task.</p>
+  <p>Calculus in Medicine · Grade 12 Medicine Track · Theme 02 “Train Smarter”, prepared by Mr. Tony Matar. Dashboard by Wissam El Chami, Adam Shabab and Majed Mahameed.</p>
+</div></footer>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/contrib/auto-render.min.js"></script>
+<script>
+{
+const $=id=>document.getElementById(id);
+const ath={
+  maya:{name:'Adam',rest:62,hr0:184,k:0.30,w:0.8,data:[[0,184],[1,152],[2,129],[3,112],[5,89]],
+    tip:'Your heart rate drops fast, so you can handle longer work. Aim for about 65 minutes; past that, extra minutes add more fatigue than benefit.'},
+  omar:{name:'Majed',rest:72,hr0:178,k:0.16,w:1.2,data:[[0,178],[1,162],[2,149],[3,138],[5,120]],
+    tip:'Your recovery is slower today. Keep sessions near 40 minutes and give yourself at least 12 to 13 easy minutes before the next hard effort.'},
+  leo:{name:'Wissam',rest:58,hr0:180,k:0.29,w:1.0,data:[],tip:''}
+};
+let cur='maya',wv=0.8;
+const f1=v=>v.toFixed(1),f2=v=>v.toFixed(2);
+const recT=a=>Math.log((a.hr0-a.rest)/15)/a.k;
+const score=a=>Math.min(100,a.k/0.35*100);
+const dStar=w=>Math.min(90,Math.max(0,60/w-10));
+const G=(d,w)=>60*Math.log(1+d/10)-w*d;
+const ok=s=>s>=60;
+
+function leoCalc(){
+  const r=+$('lr').value,t1=+$('lt1').value,h1=+$('lh1').value,t2=+$('lt2').value,h2=+$('lh2').value,w=+$('lw').value;
+  const o=$('kout');let e='';
+  if(!(t2>t1))e='t₂ must be later than t₁.';
+  else if(!(h1>r&&h2>r))e='Both readings must be above resting HR.';
+  else if(!(h2<h1))e='HR₂ should be lower than HR₁ during recovery.';
+  else if(!(w>0))e='Fatigue weight must be positive.';
+  if(e){o.textContent=e;o.classList.add('err');return false}
+  o.classList.remove('err');
+  const k=(Math.log(h1-r)-Math.log(h2-r))/(t2-t1);
+  const hr0=r+(h1-r)*Math.exp(k*t1);
+  Object.assign(ath.leo,{rest:r,k,hr0,w,data:[[t1,h1],[t2,h2]]});
+  ath.leo.tip=ok(score(ath.leo))?'You bounce back quickly. Use the full '+Math.round(dStar(w))+' minute session, then cool down until your watch shows you within 15 bpm of rest.':'Recovery is on the slow side. Cap sessions at about '+Math.round(dStar(w))+' minutes and take a full '+Math.ceil(recT(ath.leo))+' minute easy cool-down.';
+  o.innerHTML='k = [ln('+f1(h1-r)+') − ln('+f1(h2-r)+')] / ('+t2+' − '+t1+') = <b>'+k.toFixed(3)+' /min</b><br>Back-calculated HR₀ = '+f1(hr0)+' bpm';
+  return true;
+}
+
+function ticks(a,b,n){const st=Math.pow(10,Math.floor(Math.log10((b-a)/n)));const m=[1,2,5,10].find(x=>(b-a)/(st*x)<=n)*st;const t=[];for(let v=Math.ceil(a/m)*m;v<=b+1e-9;v+=m)t.push(+v.toFixed(6));return t}
+function plot(s,o){
+  const W=s.clientWidth,H=s.clientHeight;if(!W)return;
+  const L=46,R=18,T=14,B=38,sm=W<520;
+  const X=x=>L+(x-o.x0)/(o.x1-o.x0)*(W-L-R),Y=y=>T+(o.y1-y)/(o.y1-o.y0)*(H-T-B);
+  let h='';
+  const xt=ticks(o.x0,o.x1,sm?5:9),yt=ticks(o.y0,o.y1,6);
+  yt.forEach(v=>{h+=`<line x1="${L}" x2="${W-R}" y1="${Y(v)}" y2="${Y(v)}" stroke="#1c232d"/><text x="${L-8}" y="${Y(v)+4}" text-anchor="end">${v}</text>`});
+  xt.forEach(v=>{h+=`<text x="${X(v)}" y="${H-B+18}" text-anchor="middle">${v}</text>`});
+  h+=`<text x="${W-R}" y="${H-4}" text-anchor="end">${o.xl}</text><text x="${L+4}" y="${T+12}">${o.yl}</text>`;
+  if(o.y0<0&&o.y1>0)h+=`<line x1="${L}" x2="${W-R}" y1="${Y(0)}" y2="${Y(0)}" stroke="#4a5562"/>`;
+  (o.hl||[]).forEach(l=>{h+=`<line x1="${L}" x2="${W-R}" y1="${Y(l.y)}" y2="${Y(l.y)}" stroke="${l.c}" stroke-dasharray="6 5" stroke-width="1.5"/><text x="${W-R-4}" y="${Y(l.y)-7}" text-anchor="end" style="fill:${l.c}">${l.t}</text>`});
+  (o.vl||[]).forEach(l=>{h+=`<line x1="${X(l.x)}" x2="${X(l.x)}" y1="${T}" y2="${H-B}" stroke="${l.c}" stroke-dasharray="3 4"/>`});
+  (o.ser||[]).forEach(sr=>{let p='';const n=200;for(let i=0;i<=n;i++){const x=o.x0+(o.x1-o.x0)*i/n;p+=(i?'L':'M')+X(x).toFixed(1)+','+Y(sr.f(x)).toFixed(1)}h+=`<path d="${p}" fill="none" stroke="${sr.c}" stroke-width="${sr.w||3}" ${sr.d?'stroke-dasharray="'+sr.d+'"':''} opacity="${sr.o||1}"/>`;if(sr.t&&!sm)h+=`<text x="${X(o.x1)-4}" y="${Y(sr.f(o.x1))-8}" text-anchor="end" style="fill:${sr.c}">${sr.t}</text>`});
+  (o.pts||[]).forEach(q=>{h+=`<circle cx="${X(q[0])}" cy="${Y(q[1])}" r="5" fill="#000" stroke="${q[2]||'#cfd8e2'}" stroke-width="2"/>`});
+  (o.mk||[]).forEach(m=>{const x=X(m.x),y=Y(m.y),right=x>W*0.62;h+=`<circle cx="${x}" cy="${y}" r="7" fill="${m.c}"/><text x="${x+(right?-12:12)}" y="${y+(m.dy||-12)}" text-anchor="${right?'end':'start'}" style="fill:${m.c};font-weight:600">${m.t}</text>`});
+  s.innerHTML=h;
+}
+
+function draw(){
+  const a=ath[cur],tr=recT(a),sc=score(a),good=ok(sc);
+  const tmax=Math.min(40,Math.max(15,Math.ceil(tr*1.6/5)*5));
+  const HR=t=>a.rest+(a.hr0-a.rest)*Math.exp(-a.k*t),dHR=t=>-a.k*(a.hr0-a.rest)*Math.exp(-a.k*t);
+  plot($('s1'),{x0:0,x1:tmax,y0:Math.floor((a.rest-10)/10)*10,y1:Math.ceil((a.hr0+8)/10)*10,xl:'minutes after run',yl:'bpm',
+    ser:[{f:HR,c:'var(--red)',w:3.5}],pts:a.data,
+    hl:[{y:a.rest+15,c:'var(--lime)',t:'Recovered: '+(a.rest+15)+' bpm'},{y:a.rest,c:'#5b6673',t:'Resting '+f1(a.rest).replace('.0','')}],
+    vl:[{x:tr,c:'var(--lime)'}],mk:[{x:tr,y:a.rest+15,c:'var(--lime)',t:'t = '+f1(tr)+' min',dy:24}]});
+  $('t1').textContent=a.name+' is recovered after '+f1(tr)+' minutes';
+  const d0=dHR(0),d3=dHR(3);
+  plot($('s2'),{x0:0,x1:tmax,y0:Math.floor(d0/5)*5,y1:2,xl:'minutes',yl:'bpm/min',
+    ser:[{f:dHR,c:'var(--cyan)',w:3.5}],
+    vl:[{x:3,c:'#5b6673'}],
+    mk:[{x:0,y:d0,c:'var(--cyan)',t:'t=0: '+f1(d0),dy:4},{x:3,y:d3,c:'var(--cyan)',t:'t=3: '+f1(d3),dy:22}]});
+  $('t2').textContent=a.name+': '+f1(-d0)+' bpm/min at first, '+f1(-d3)+' by minute 3';
+  drawG();
+  $('aname').textContent=a.name;
+  $('score').textContent=Math.round(sc);
+  const col=good?'var(--lime)':'var(--orange)';
+  $('arc').style.stroke=col;$('arc').style.strokeDashoffset=(540.35*(1-sc/100)).toFixed(1);
+  const b=$('badge');b.textContent=good?'Recovered Well':'Needs Rest';b.style.background=col;
+  $('sk').textContent=a.k.toFixed(cur==='leo'?3:2);$('srec').textContent=f1(tr)+' min';
+  $('sd').textContent=Math.round(dStar(a.w))+' min';$('sd0').textContent=f1(d0).replace('-','−');
+  $('why').innerHTML='<strong>Why '+Math.round(sc)+'?</strong> Score = min(100, k ÷ 0.35 × 100) = '+a.k.toFixed(3)+' ÷ 0.35 × 100. A larger k closes the gap to resting faster: '+a.name+'’s gap halves every '+f1(Math.LN2/a.k)+' min. '+(good?'At 60 or above the watch reports “Recovered Well”.':'Below 60 the watch reports “Needs Rest”.');
+  cards();
+}
+function drawG(){
+  const ds=dStar(wv),gs=G(ds,wv),capped=60/wv-10>90;
+  const others=[0.8,1.2].filter(x=>Math.abs(x-wv)>0.001);
+  plot($('s3'),{x0:0,x1:90,y0:Math.min(-10,Math.floor(G(90,1.5)/10)*10),y1:Math.max(90,Math.ceil((gs+12)/10)*10),xl:'session length d (min)',yl:'G(d)',
+    ser:[...others.map(x=>({f:d=>G(d,x),c:'#4a5562',w:1.5,d:'5 5',t:'w = '+x})),{f:d=>G(d,wv),c:'var(--lime)',w:3.5}],
+    vl:[{x:ds,c:'var(--lime)'}],mk:[{x:ds,y:gs,c:'var(--lime)',t:(capped?'endpoint ':'')+'d* = '+Math.round(ds)+' min, G = '+f1(gs)}]});
+  $('t3').textContent=capped?'With w = '+f2(wv)+', d* = '+f1(60/wv-10)+' > 90, so the endpoint d = 90 wins':'With w = '+f2(wv)+', the best session is '+(Math.abs(ds-Math.round(ds))<0.05?Math.round(ds):f1(ds))+' minutes';
+}
+function cards(){
+  $('cards').innerHTML=['maya','omar','leo'].map(id=>{
+    const a=ath[id],sc=score(a),good=ok(sc),ds=dStar(a.w),tr=recT(a);
+    return `<article class="card"><h3>${a.name}<span class="tag" style="background:${good?'var(--lime)':'var(--orange)'}">${good?'Recovered Well':'Needs Rest'}</span></h3>
+    <dl><dt>Best session length</dt><dd>${f1(ds).replace('.0','')} min</dd><dt>Predicted recovery time</dt><dd>${f1(tr)} min</dd><dt>Recovery score</dt><dd>${Math.round(sc)} / 100</dd><dt>Resting / peak HR</dt><dd>${Math.round(a.rest)} / ${Math.round(a.hr0)} bpm</dd></dl>
+    <p class="calc">Session: G′(d) = 60/(10+d) − ${a.w} = 0 gives d = 60/${a.w} − 10${60/a.w-10>90?' (> 90, so d = 90)':''}; G″ < 0 confirms a maximum. Recovery: t = ln(${f1(a.hr0-a.rest).replace('.0','')}/15) ÷ ${a.k.toFixed(id==='leo'?3:2)}.</p>
+    <p class="tip">${a.tip}</p><button data-copy="${id}">Copy card</button></article>`}).join('');
+}
+
+$('tabs').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
+  cur=b.dataset.a;document.querySelectorAll('#tabs button').forEach(x=>x.setAttribute('aria-selected',x===b));
+  $('leo').classList.toggle('on',cur==='leo');wv=ath[cur].w;$('w').value=wv;$('wo').value=f2(wv);draw()});
+$('w').addEventListener('input',e=>{wv=+e.target.value;$('wo').value=f2(wv);drawG()});
+document.querySelector('.presets').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;wv=+b.dataset.w;$('w').value=wv;$('wo').value=f2(wv);drawG()});
+$('leo').addEventListener('input',()=>{if(leoCalc()){if(cur==='leo'){wv=Math.min(1.5,Math.max(0.5,ath.leo.w));$('w').value=wv;$('wo').value=f2(wv)}draw()}});
+$('drw').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
+  document.querySelectorAll('#drw button').forEach(x=>x.setAttribute('aria-selected',x===b));
+  document.querySelectorAll('.pane').forEach(p=>p.classList.toggle('on',p.id===b.dataset.p))});
+$('cards').addEventListener('click',async e=>{const b=e.target.closest('[data-copy]');if(!b)return;
+  const c=b.closest('.card');const txt=c.innerText.replace('Copy card','').trim()+'\nThis is a classroom simulation, not a training prescription.';
+  try{await navigator.clipboard.writeText(txt);b.textContent='Copied'}catch(_){b.textContent='Copy blocked here'}setTimeout(()=>b.textContent='Copy card',1600)});
+
+leoCalc();$('wo').value=f2(wv);draw();
+const ro=new ResizeObserver(()=>draw());['f1','f2','f3'].forEach(id=>ro.observe($(id)));
+if(window.renderMathInElement)renderMathInElement(document.body,{delimiters:[{left:'$$',right:'$$',display:true},{left:'\\(',right:'\\)',display:false}],throwOnError:false});
+}
+</script>
+</body>
+</html>
